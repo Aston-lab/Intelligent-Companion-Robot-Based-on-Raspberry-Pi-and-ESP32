@@ -57,7 +57,7 @@ Expected response when the model is ready:
 On Raspberry Pi:
 
 ```bash
-curl http://100.87.247.58:8000/health
+curl http://pose.example:8000/health
 ```
 
 If that succeeds, mode `4) MediaPipe (PC) + Pose (Pi)` in the Pi app can continue with `/analyze_pose`.

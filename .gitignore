@@ -1,0 +1,13 @@
+build/
+build_*/
+managed_components/
+sdkconfig
+sdkconfig.old
+__pycache__/
+*.pyc
+.venv/
+.env
+.vscode/
+*.zip
+*.sqlite*
+raspberry_pi/platform_server/data/

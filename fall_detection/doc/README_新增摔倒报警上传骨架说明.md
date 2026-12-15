@@ -64,7 +64,7 @@
 当前默认配置是：
 
 - `fall_alert_enabled: true`
-- `fall_alert_base_url: "http://8.163.47.15:9000"`
+- `fall_alert_base_url: "http://platform.example:9000"`
 
 也就是说：
 

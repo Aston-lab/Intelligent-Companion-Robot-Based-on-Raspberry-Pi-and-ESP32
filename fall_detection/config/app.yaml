@@ -38,7 +38,7 @@ mp_pose_model_path: "./models/pose_estimation_mediapipe_2023mar.onnx"
 mp_persondet_score_threshold: 0.50
 mp_persondet_nms_threshold: 0.30
 mp_persondet_top_k: 1
-remote_pose_server_url: "http://100.87.247.58:8000"
+remote_pose_server_url: "http://pose.example:8000"
 remote_pose_health_path: "/health"
 remote_pose_analyze_path: "/analyze_pose"
 remote_pose_connect_timeout_ms: 300
@@ -49,7 +49,7 @@ remote_pose_debug: false
 
 # Fall alert upload settings.
 fall_alert_enabled: true
-fall_alert_base_url: "http://8.163.47.15:9000"
+fall_alert_base_url: "http://platform.example:9000"
 fall_alert_event_path: "/api/events/fall"
 fall_alert_device_id: "visual-fall-detector"
 fall_alert_device_token: "REPLACE_WITH_FALL_DEVICE_TOKEN"

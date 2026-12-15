@@ -24,7 +24,7 @@ struct RemotePoseResponse {
 };
 
 struct PoseRemoteClientConfig {
-  std::string server_url = "http://100.87.247.58:8000";
+  std::string server_url = "http://pose.example:8000";
   std::string health_path = "/health";
   std::string analyze_path = "/analyze_pose";
   int connect_timeout_ms = 300;

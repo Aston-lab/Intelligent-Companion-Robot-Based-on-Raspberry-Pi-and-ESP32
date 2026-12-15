@@ -7,7 +7,7 @@ namespace asdun {
 
 struct FallAlertClientConfig {
   bool enabled{true};
-  std::string base_url{"http://8.163.47.15:9000"};
+  std::string base_url{"http://platform.example:9000"};
   std::string event_path{"/api/events/fall"};
   std::string device_id{"visual-fall-detector"};
   std::string device_token{"vision123456"};

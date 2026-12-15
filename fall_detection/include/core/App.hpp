@@ -54,7 +54,7 @@ struct AppConfig {
   float mp_persondet_score_threshold = 0.50F;
   float mp_persondet_nms_threshold = 0.30F;
   int mp_persondet_top_k = 1;
-  std::string remote_pose_server_url = "http://100.87.247.58:8000";
+  std::string remote_pose_server_url = "http://pose.example:8000";
   std::string remote_pose_health_path = "/health";
   std::string remote_pose_analyze_path = "/analyze_pose";
   int remote_pose_connect_timeout_ms = 300;
@@ -63,7 +63,7 @@ struct AppConfig {
   int remote_pose_jpeg_quality = 80;
   bool remote_pose_debug = false;
   bool fall_alert_enabled = true;
-  std::string fall_alert_base_url = "http://8.163.47.15:9000";
+  std::string fall_alert_base_url = "http://platform.example:9000";
   std::string fall_alert_event_path = "/api/events/fall";
   std::string fall_alert_device_id = "visual-fall-detector";
   std::string fall_alert_device_token{"vision123456"};
