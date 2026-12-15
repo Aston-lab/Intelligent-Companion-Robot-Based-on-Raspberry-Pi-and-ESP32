@@ -11,3 +11,4 @@ __pycache__/
 *.zip
 *.sqlite*
 raspberry_pi/platform_server/data/
+.venvs/

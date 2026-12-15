@@ -30,23 +30,54 @@ flowchart LR
 | [csi](csi/) | Wi-Fi CSI 发送端、接收端、数据分析脚本与独立模板服务 |
 | [firmware/sensors](firmware/sensors/) · [experiments](experiments/) | 独立传感器固件与电池单项实验，便于分模块调试 |
 
-## 1. 在电脑上启动平台
+## 依赖管理
 
-以下各节的命令均从仓库根目录开始。建议使用 Python 3.11 或 3.12。Windows PowerShell 可直接运行项目脚本，它会创建虚拟环境并安装依赖。
+### Python 环境
 
-```powershell
-cd raspberry_pi
-.\scripts\run_platform_server.ps1 -UseVenv -HostName 127.0.0.1
+在仓库根目录运行以下命令。推荐 Python 3.11，安装工具会使用当前 Python 为每个模块创建独立的 `.venvs/<模块名>`，按锁文件安装并检查依赖。首次安装需要联网。
+
+```bash
+python -m pip install uv
+python tools/deps.py platform
 ```
 
-Linux 或 macOS 可运行以下命令。
+将 `platform` 换成下表中的模块名即可安装相应环境。脚本结尾会打印该环境的 Python 路径。运行服务时请使用对应的解释器。
+
+| 模块名 | 用途 | 锁文件 |
+| --- | --- | --- |
+| `platform` | FastAPI 管理平台 | [platform.lock](raspberry_pi/platform_server/platform.lock) |
+| `cloud-cpu` | InsightFace 和 ONNX Runtime CPU | [cloud-cpu.lock](raspberry_pi/cloud_server/cloud-cpu.lock) |
+| `cloud-gpu` | InsightFace 和 ONNX Runtime GPU，另需匹配的显卡驱动和 CUDA 运行库 | [cloud-gpu.lock](raspberry_pi/cloud_server/cloud-gpu.lock) |
+| `pose` | PC 姿态服务 | [pose.lock](fall_detection/pc_pose_server/pose.lock) |
+| `terminal` | Linux 树莓派终端与摄像头 | [terminal.lock](pi_terminal/terminal.lock) |
+| `csi` | 串口绘图和 Flask 模板服务 | [csi.lock](csi/csi.lock) |
+
+例如，运行 `python tools/deps.py cloud-cpu` 后，在 Linux 上进入 `raspberry_pi/cloud_server`，按该模块说明准备配置与模型，再执行 `../../.venvs/cloud-cpu/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8000`。
+
+维护依赖时先编辑相应模块的 `requirements*.txt`，再执行 `python tools/deps.py platform --lock` 更新指定模块的锁文件。云端公共依赖有变动时，分别更新 `cloud-cpu` 和 `cloud-gpu`。提交前检查版本变化并重新安装验证。只使用 pip 时也可以在独立环境内执行 `python -m pip install -r raspberry_pi/platform_server/platform.lock`。
+
+### C++ 和 ESP-IDF
+
+在 Raspberry Pi OS 上执行 `bash tools/install-native.sh all` 安装系统开发包。只构建视觉识别或跌倒检测时，可分别使用 `vision` 或 `fall`。系统包版本由当前 APT 软件源决定，CMake 在配置时检查依赖。树莓派 4 若尚未安装 NCNN，可运行 `bash raspberry_pi/scripts/install_ncnn_rpi.sh` 从源码编译安装，该脚本使用 Cortex-A72 优化。
+
+ESP-IDF 在 `idf.py reconfigure` 或构建时根据组件清单解析依赖。主固件的 [组件锁文件](firmware/robot/dependencies.lock) 对应 ESP32-S3 和 ESP-IDF 5.5.3，独立传感器的 [组件锁文件](firmware/sensors/dependencies.lock) 对应 ESP-IDF 5.5.4。复现时优先使用各自记录的版本。CSI 两端使用 ESP-IDF 自带组件。升级外部组件时，在对应工程运行 `idf.py update-dependencies`，检查锁文件变化并重新构建。
+
+## 1. 在电脑上启动平台
+
+按上节安装 `platform` 环境后，从仓库根目录启动服务。
+
+**Windows PowerShell**
+
+```powershell
+cd raspberry_pi/platform_server
+..\..\.venvs\platform\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 9000
+```
+
+**Linux 或 macOS**
 
 ```bash
 cd raspberry_pi/platform_server
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m uvicorn app:app --host 127.0.0.1 --port 9000
+../../.venvs/platform/bin/python -m uvicorn app:app --host 127.0.0.1 --port 9000
 ```
 
 打开 [首页](http://127.0.0.1:9000/) 或 [仪表盘](http://127.0.0.1:9000/dashboard)，通过 [健康检查](http://127.0.0.1:9000/health) 确认服务响应。设备上线后，仪表盘会显示上报的数据。[树莓派控制台](http://127.0.0.1:9000/pi-console) 还需要第 4 节的终端服务。
@@ -108,7 +139,7 @@ cmake --build build -j4
 ./build/fall_detect
 ```
 
-控制台使用 Linux 的 PTY。在树莓派的 Python 虚拟环境中安装 `flask flask-cors`，从仓库根目录执行 `python3 pi_terminal/pi_server.py`。将平台环境变量 `ASDUN_PI_TERMINAL_URL` 设置为树莓派的实际地址（端口 5000），再启动平台。控制台可启动本机程序，请仅在可信网络中开放。两个视觉程序共用同一摄像头时应分开运行。
+控制台使用 Linux 的 PTY。从仓库根目录运行 `python3 tools/deps.py terminal`，再执行 `.venvs/terminal/bin/python pi_terminal/pi_server.py`。将平台环境变量 `ASDUN_PI_TERMINAL_URL` 设置为树莓派的实际地址（端口 5000），再启动平台。控制台可启动本机程序，请仅在可信网络中开放。两个视觉程序共用同一摄像头时应分开运行。
 
 ## 5. Wi-Fi CSI 实验
 
