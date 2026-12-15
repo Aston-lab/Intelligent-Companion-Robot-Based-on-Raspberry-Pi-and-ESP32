@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>树莓派 Web 终端控制台</title>
+  <style>
+    body {
+      --text: #161c2d;
+      --muted: #6b7690;
+      --line: #dfe6f2;
+      --blue: #5266e8;
+      --soft-blue: #eef3ff;
+      --red: #b8392f;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px;
+      background: transparent;
+      color: var(--text);
+    }
+
+    label[for="piHost"],
+    #piHost,
+    #healthButton,
+    #loadButtonsButton,
+    #statusButton,
+    #output,
+    .command-meta,
+    .process-output {
+      display: none !important;
+    }
+
+    .card {
+      padding: 30px;
+      border: 1px solid rgba(225, 231, 242, 0.9);
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 20px 48px rgba(24, 32, 46, 0.1);
+      backdrop-filter: blur(18px);
+    }
+
+    .card > h1 {
+      margin: 0 0 10px;
+      font-size: 32px;
+      letter-spacing: 0;
+    }
+
+    .card > p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    label {
+      display: block;
+      margin-top: 18px;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      font-size: 16px;
+    }
+
+    .process-input-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .process-input-row input {
+      flex: 1;
+      width: auto;
+    }
+
+    .process-input-row button {
+      margin-top: 0;
+    }
+
+    .process-output {
+      display: none;
+      min-height: 100px;
+      max-height: 300px;
+      overflow-y: auto;
+      margin: 10px 0 0;
+      padding: 12px;
+      background: #0f172a;
+      color: #d1fae5;
+      border-radius: 8px;
+      font-family: Consolas, monospace;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(22, 28, 45, 0.5);
+      backdrop-filter: blur(8px);
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .menu-modal {
+      width: min(520px, 100%);
+      padding: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.82);
+      border-radius: 26px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 28px 80px rgba(15, 23, 42, 0.28);
+    }
+
+    .menu-modal h2 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+
+    .menu-modal p {
+      margin: 0 0 18px;
+      color: var(--muted);
+    }
+
+    .fall-menu-options {
+      display: grid;
+      gap: 12px;
+    }
+
+    .fall-menu-options button {
+      width: 100%;
+      margin: 0;
+      text-align: center;
+      font-size: 16px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+
+    button {
+      margin: 8px 8px 0 0;
+      min-height: 48px;
+      padding: 0 20px;
+      border: 1px solid transparent;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #6474f5, #8db4ff);
+      color: white;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 14px 26px rgba(49, 95, 212, 0.16);
+      transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 18px 32px rgba(49, 95, 212, 0.22);
+      filter: brightness(1.02);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button.secondary {
+      border-color: #c8d7f2;
+      background: var(--soft-blue);
+      color: var(--blue);
+      box-shadow: none;
+    }
+
+    button.danger {
+      border-color: #f1c7c4;
+      background: #fff5f4;
+      color: var(--red);
+      box-shadow: none;
+    }
+
+    button.secondary:hover {
+      border-color: var(--blue);
+      box-shadow: 0 12px 24px rgba(82, 102, 232, 0.12);
+    }
+
+    button.danger:hover {
+      border-color: var(--red);
+      box-shadow: 0 12px 24px rgba(184, 57, 47, 0.1);
+    }
+
+    button:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .button-list {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+
+    .command-row {
+      padding: 24px;
+      border: 1px solid rgba(225, 231, 242, 0.9);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: 0 16px 38px rgba(24, 32, 46, 0.08);
+    }
+
+    .command-title {
+      font-weight: 900;
+      margin-bottom: 16px;
+      font-size: 20px;
+    }
+
+    @media (max-width: 680px) {
+      body {
+        padding: 16px;
+      }
+
+      .card {
+        padding: 20px;
+        border-radius: 22px;
+      }
+
+      .button-list {
+        grid-template-columns: 1fr;
+      }
+
+      .command-row button {
+        width: 100%;
+        margin-right: 0;
+      }
+    }
+
+    .command-meta {
+      font-size: 13px;
+      color: #475569;
+      word-break: break-all;
+    }
+
+    pre {
+      min-height: 220px;
+      margin-top: 18px;
+      padding: 14px;
+      border-radius: 8px;
+      background: #111827;
+      color: #d1fae5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>智能检测控制台</h1>
+    <p>请选择需要运行的程序或操作模式。</p>
+
+    <label for="piHost">树莓派 Flask 地址</label>
+    <input id="piHost" value="" />
+
+    <button id="healthButton">测试连接</button>
+    <button id="loadButtonsButton" class="secondary">刷新按钮列表</button>
+    <button id="statusButton" class="secondary">查看运行状态</button>
+
+    <div id="buttonList" class="button-list"></div>
+
+    <pre id="output">等待操作...</pre>
+  </div>
+
+  <div id="fallMenuModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="fallMenuTitle">
+    <div class="menu-modal">
+      <h2 id="fallMenuTitle">选择跌倒检测模式</h2>
+      <p>点击一个选项，相当于在树莓派终端输入对应数字并按下 Enter。</p>
+      <div class="fall-menu-options">
+        <button data-choice="1">1　HOG + Box</button>
+        <button data-choice="2">2　YOLO11 + Box</button>
+        <button data-choice="3">3　MediaPipe + Pose</button>
+        <button data-choice="4">4　MediaPipe (PC) + Pose (Pi)</button>
+        <button data-choice="0" class="danger">0　退出（Exit）</button>
+      </div>
+      <div class="modal-actions">
+        <button id="closeFallMenuButton" class="secondary">暂不选择</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="turboMenuModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="turboMenuTitle">
+    <div class="menu-modal">
+      <h2 id="turboMenuTitle">选择 RPi Turbo 运行模式</h2>
+      <p>点击一个选项，相当于在树莓派终端输入对应数字并按下 Enter。</p>
+      <div class="fall-menu-options">
+        <button data-turbo-choice="1">1　注册或更新人员</button>
+        <button data-turbo-choice="2">2　实时识别与情绪检测</button>
+        <button data-turbo-choice="3">3　删除人员</button>
+        <button data-turbo-choice="0" class="danger">0　退出（Exit）</button>
+      </div>
+      <div class="modal-actions">
+        <button id="closeTurboMenuButton" class="secondary">暂不选择</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="personNameModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="personNameTitle">
+    <div class="menu-modal">
+      <h2 id="personNameTitle">请输入姓名</h2>
+      <p>姓名会发送给正在运行的 RPi Turbo 注册程序。</p>
+      <input id="personNameInput" type="text" maxlength="80" autocomplete="off" placeholder="例如：张三" />
+      <div class="modal-actions">
+        <button id="cancelPersonNameButton" class="secondary">取消</button>
+        <button id="submitPersonNameButton">确认登记</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deletePersonModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="deletePersonTitle">
+    <div class="menu-modal">
+      <h2 id="deletePersonTitle">选择要删除的人员</h2>
+      <p>以下名单来自 RPi Turbo 当前的终端输出。</p>
+      <div id="deletePersonOptions" class="fall-menu-options"></div>
+      <div class="modal-actions">
+        <button id="cancelDeletePersonButton" class="secondary">暂不删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deleteScopeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="deleteScopeTitle">
+    <div class="menu-modal">
+      <h2 id="deleteScopeTitle">选择删除范围</h2>
+      <p>请选择人员数据要从哪里删除。</p>
+      <div class="fall-menu-options">
+        <button data-delete-scope="1">1　仅删除本地数据</button>
+        <button data-delete-scope="2">2　仅删除云端数据</button>
+        <button data-delete-scope="3" class="danger">3　删除本地和云端数据</button>
+        <button data-delete-scope="0" class="secondary">0　取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmDeleteModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmDeleteTitle">
+    <div class="menu-modal">
+      <h2 id="confirmDeleteTitle">确认删除人员</h2>
+      <p id="confirmDeleteMessage">是否从本地和云端删除该人员？</p>
+      <div class="fall-menu-options">
+        <button id="confirmDeleteYesButton" class="danger">是，确认删除</button>
+        <button id="confirmDeleteNoButton" class="secondary">否，取消删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmReEnrollModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmReEnrollTitle">
+    <div class="menu-modal">
+      <h2 id="confirmReEnrollTitle">姓名已存在</h2>
+      <p>该人员已经登记过，是否覆盖旧数据并重新登记？</p>
+      <div class="fall-menu-options">
+        <button id="confirmReEnrollYesButton" class="danger">是，覆盖并重新登记</button>
+        <button id="confirmReEnrollNoButton" class="secondary">否，保留原数据</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const piHostInput = document.getElementById("piHost");
+    const healthButton = document.getElementById("healthButton");
+    const loadButtonsButton = document.getElementById("loadButtonsButton");
+    const statusButton = document.getElementById("statusButton");
+    const buttonList = document.getElementById("buttonList");
+    const output = document.getElementById("output");
+    const fallMenuModal = document.getElementById("fallMenuModal");
+    const closeFallMenuButton = document.getElementById("closeFallMenuButton");
+    const turboMenuModal = document.getElementById("turboMenuModal");
+    const closeTurboMenuButton = document.getElementById("closeTurboMenuButton");
+    const personNameModal = document.getElementById("personNameModal");
+    const personNameInput = document.getElementById("personNameInput");
+    const cancelPersonNameButton = document.getElementById("cancelPersonNameButton");
+    const submitPersonNameButton = document.getElementById("submitPersonNameButton");
+    const deletePersonModal = document.getElementById("deletePersonModal");
+    const deletePersonOptions = document.getElementById("deletePersonOptions");
+    const cancelDeletePersonButton = document.getElementById("cancelDeletePersonButton");
+    const deleteScopeModal = document.getElementById("deleteScopeModal");
+    const confirmDeleteModal = document.getElementById("confirmDeleteModal");
+    const confirmDeleteMessage = document.getElementById("confirmDeleteMessage");
+    const confirmDeleteYesButton = document.getElementById("confirmDeleteYesButton");
+    const confirmDeleteNoButton = document.getElementById("confirmDeleteNoButton");
+    const confirmReEnrollModal = document.getElementById("confirmReEnrollModal");
+    const confirmReEnrollYesButton = document.getElementById("confirmReEnrollYesButton");
+    const confirmReEnrollNoButton = document.getElementById("confirmReEnrollNoButton");
+    const outputOffsets = {};
+    const outputTimers = {};
+    const processOutputs = {};
+    let handledDeleteScopePrompt = -1;
+    let handledDeleteListPrompt = -1;
+    let handledDeleteConfirmPrompt = -1;
+    let handledReEnrollPrompt = -1;
+
+    function getPiHost() {
+      const configuredHost = piHostInput.value.trim().replace(/\/$/, "");
+      if (configuredHost) return configuredHost;
+      return location.port === "5000"
+        ? location.origin
+        : `${location.origin}/api/pi-terminal`;
+    }
+
+    function show(data) {
+      output.textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function requestJson(path, options = {}) {
+      const response = await fetch(`${getPiHost()}${path}`, options);
+      const text = await response.text();
+
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = { raw: text };
+      }
+
+      if (!response.ok) {
+        throw data;
+      }
+
+      return data;
+    }
+
+    async function testConnection() {
+      output.textContent = "正在测试连接...";
+      try {
+        show(await requestJson("/health", { method: "POST" }));
+      } catch (error) {
+        show({ ok: false, message: "连接失败", error });
+      }
+    }
+
+    async function loadButtons() {
+      output.textContent = "正在读取按钮列表...";
+      try {
+        const data = await requestJson("/buttons");
+        renderButtons(data.buttons || []);
+        show(data);
+      } catch (error) {
+        show({ ok: false, message: "读取按钮列表失败", error });
+      }
+    }
+
+    function renderButtons(buttons) {
+      buttonList.innerHTML = "";
+
+      if (!buttons.length) {
+        buttonList.innerHTML = "<p>没有配置任何命令按钮。</p>";
+        return;
+      }
+
+      for (const button of buttons) {
+        const row = document.createElement("div");
+        row.className = "command-row";
+
+        const title = document.createElement("div");
+        title.className = "command-title";
+        title.textContent = button.label;
+
+        const meta = document.createElement("div");
+        meta.className = "command-meta";
+        meta.textContent = `[${button.mode}] ${button.command}    cwd=${button.cwd}`;
+
+        const runButton = document.createElement("button");
+        runButton.textContent = button.mode === "start" ? "启动" : "运行";
+        runButton.addEventListener("click", () => runButtonCommand(button.id));
+
+        row.appendChild(title);
+        row.appendChild(meta);
+        row.appendChild(runButton);
+
+        if (button.mode === "start") {
+          const stopButton = document.createElement("button");
+          stopButton.className = "danger";
+          stopButton.textContent = "停止";
+          stopButton.addEventListener("click", () => stopButtonCommand(button.id));
+          row.appendChild(stopButton);
+
+          if (button.id === "run_fall_detect" || button.id === "run_rpi_turbo") {
+            const chooseModeButton = document.createElement("button");
+            chooseModeButton.className = "secondary";
+            chooseModeButton.textContent = button.id === "run_fall_detect"
+              ? "选择检测模式"
+              : "选择运行模式";
+            chooseModeButton.addEventListener("click", () => {
+              if (button.id === "run_fall_detect") openFallMenu();
+              else openTurboMenu();
+            });
+            row.appendChild(chooseModeButton);
+          } else {
+            const inputRow = document.createElement("div");
+            inputRow.className = "process-input-row";
+
+            const processInput = document.createElement("input");
+            processInput.placeholder = "输入菜单选项，例如 1，然后按 Enter";
+
+            const sendButton = document.createElement("button");
+            sendButton.className = "secondary";
+            sendButton.textContent = "发送";
+            sendButton.addEventListener("click", () => sendProcessInput(button.id, processInput));
+            processInput.addEventListener("keydown", (event) => {
+              if (event.key === "Enter") sendProcessInput(button.id, processInput);
+            });
+
+            inputRow.appendChild(processInput);
+            inputRow.appendChild(sendButton);
+            row.appendChild(inputRow);
+          }
+
+          const processOutput = document.createElement("div");
+          processOutput.className = "process-output";
+          processOutput.textContent = "等待程序输出...";
+          processOutputs[button.id] = processOutput;
+          row.appendChild(processOutput);
+
+          if (button.running) {
+            processOutput.style.display = "block";
+            startOutputPolling(button.id);
+          }
+        }
+
+        buttonList.appendChild(row);
+      }
+    }
+
+    async function runButtonCommand(id) {
+      output.textContent = `正在执行按钮：${id}`;
+      try {
+        const result = await requestJson("/run-button", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id })
+        });
+        show(result);
+
+        // 只有真正创建了新进程，才清空输出游标和弹窗状态。
+        // 如果进程本来就在运行，保留当前位置，避免重新扫描历史提示。
+        if (result.message === "process started") {
+          outputOffsets[id] = 0;
+          if (id === "run_rpi_turbo") {
+            handledDeleteScopePrompt = -1;
+            handledDeleteListPrompt = -1;
+            handledDeleteConfirmPrompt = -1;
+            handledReEnrollPrompt = -1;
+          }
+          const processOutput = processOutputs[id];
+          if (processOutput) {
+            processOutput.style.display = "block";
+            processOutput.textContent = "正在等待程序输出...\n";
+          }
+          startOutputPolling(id);
+          if (id === "run_fall_detect") openFallMenu();
+        }
+
+        // Turbo 无论是刚启动还是已经运行，每次点击“启动”都显示四个模式选项。
+        // 已运行时不重置输出游标，避免历史 y/n 提示被再次识别。
+        if (id === "run_rpi_turbo") openTurboMenu();
+      } catch (error) {
+        show({ ok: false, message: "执行失败", error });
+      }
+    }
+
+    async function stopButtonCommand(id) {
+      output.textContent = `正在停止按钮进程：${id}`;
+      try {
+        show(await requestJson("/stop-button", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id })
+        }));
+      } catch (error) {
+        show({ ok: false, message: "停止失败", error });
+      }
+    }
+
+    async function sendProcessInput(id, input) {
+      try {
+        const processOutput = processOutputs[id];
+        if (processOutput) processOutput.style.display = "block";
+        await requestJson("/process-input", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, text: input.value })
+        });
+        input.value = "";
+        input.focus();
+        startOutputPolling(id);
+      } catch (error) {
+        show({ ok: false, message: "发送输入失败，请先启动程序", error });
+      }
+    }
+
+    function openFallMenu() {
+      fallMenuModal.classList.add("open");
+    }
+
+    function closeFallMenu() {
+      fallMenuModal.classList.remove("open");
+    }
+
+    async function sendFallMenuChoice(choice) {
+      try {
+        await requestJson("/process-input", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: "run_fall_detect", text: choice })
+        });
+        closeFallMenu();
+        startOutputPolling("run_fall_detect");
+      } catch (error) {
+        show({ ok: false, message: "发送模式失败，请先启动跌倒检测程序", error });
+      }
+    }
+
+    function openTurboMenu() {
+      turboMenuModal.classList.add("open");
+    }
+
+    function closeTurboMenu() {
+      turboMenuModal.classList.remove("open");
+    }
+
+    function openPersonNameModal() {
+      personNameInput.value = "";
+      personNameModal.classList.add("open");
+      setTimeout(() => personNameInput.focus(), 0);
+    }
+
+    function closePersonNameModal() {
+      personNameModal.classList.remove("open");
+    }
+
+    async function sendTurboMenuChoice(choice) {
+      try {
+        await requestJson("/process-input", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: "run_rpi_turbo", text: choice })
+        });
+        closeTurboMenu();
+        startOutputPolling("run_rpi_turbo");
+        if (choice === "1") openPersonNameModal();
+      } catch (error) {
+        show({ ok: false, message: "发送模式失败，请先启动 RPi Turbo 程序", error });
+      }
+    }
+
+    async function submitPersonName() {
+      const name = personNameInput.value.trim();
+      if (!name) {
+        personNameInput.focus();
+        return;
+      }
+
+      submitPersonNameButton.disabled = true;
+      try {
+        await requestJson("/process-input", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: "run_rpi_turbo", text: name })
+        });
+        closePersonNameModal();
+        startOutputPolling("run_rpi_turbo");
+      } catch (error) {
+        show({ ok: false, message: "发送姓名失败，请确认 RPi Turbo 程序正在等待输入", error });
+      } finally {
+        submitPersonNameButton.disabled = false;
+      }
+    }
+
+    function closeDeletePersonModal() {
+      deletePersonModal.classList.remove("open");
+    }
+
+    function closeDeleteScopeModal() {
+      deleteScopeModal.classList.remove("open");
+    }
+
+    function closeConfirmDeleteModal() {
+      confirmDeleteModal.classList.remove("open");
+    }
+
+    function closeConfirmReEnrollModal() {
+      confirmReEnrollModal.classList.remove("open");
+    }
+
+    async function sendTurboText(text) {
+      await requestJson("/process-input", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: "run_rpi_turbo", text })
+      });
+      startOutputPolling("run_rpi_turbo");
+    }
+
+    async function choosePersonToDelete(number) {
+      try {
+        await sendTurboText(number);
+        closeDeletePersonModal();
+      } catch (error) {
+        show({ ok: false, message: "发送删除编号失败", error });
+      }
+    }
+
+    async function chooseDeleteScope(choice) {
+      try {
+        await sendTurboText(choice);
+        closeDeleteScopeModal();
+      } catch (error) {
+        show({ ok: false, message: "发送删除范围失败", error });
+      }
+    }
+
+    async function answerDeleteConfirmation(answer) {
+      try {
+        await sendTurboText(answer);
+        closeConfirmDeleteModal();
+      } catch (error) {
+        show({ ok: false, message: "发送删除确认失败", error });
+      }
+    }
+
+    async function answerReEnrollConfirmation(answer) {
+      try {
+        await sendTurboText(answer);
+        closeConfirmReEnrollModal();
+      } catch (error) {
+        show({ ok: false, message: "发送重新登记确认失败", error });
+      }
+    }
+
+    function stripTerminalCodes(text) {
+      return text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "").replace(/\r/g, "");
+    }
+
+    function detectTurboPrompts(rawText) {
+      const text = stripTerminalCodes(rawText);
+      const terminalEnd = text.trimEnd().length;
+
+      const reEnrollPattern = /Person already exists\.[^\r\n]*Re-enroll and replace old data\?\s*\(\s*y\s*\/\s*n\s*\)\s*:/gi;
+      const reEnrollPrompts = [...text.matchAll(reEnrollPattern)];
+      const latestReEnrollPrompt = reEnrollPrompts.at(-1);
+      const reEnrollIsCurrent = latestReEnrollPrompt
+        && latestReEnrollPrompt.index + latestReEnrollPrompt[0].length === terminalEnd;
+      if (reEnrollIsCurrent && latestReEnrollPrompt.index !== handledReEnrollPrompt) {
+        handledReEnrollPrompt = latestReEnrollPrompt.index;
+        closePersonNameModal();
+        confirmReEnrollModal.classList.add("open");
+      }
+
+      const scopeStart = text.lastIndexOf("[Delete] choose delete scope:");
+      const scopePromptIndex = scopeStart >= 0 ? text.indexOf("Enter choice:", scopeStart) : -1;
+
+      const scopeIsCurrent = scopePromptIndex >= 0
+        && scopePromptIndex + "Enter choice:".length === terminalEnd;
+      if (scopeIsCurrent && scopePromptIndex !== handledDeleteScopePrompt) {
+        handledDeleteScopePrompt = scopePromptIndex;
+        deleteScopeModal.classList.add("open");
+      }
+
+      const listPrompt = "Enter the number to delete (0 to cancel):";
+      const listPromptIndex = text.lastIndexOf(listPrompt);
+
+      const listIsCurrent = listPromptIndex >= 0
+        && listPromptIndex + listPrompt.length === terminalEnd;
+      if (listIsCurrent && listPromptIndex !== handledDeleteListPrompt) {
+        const listStart = text.lastIndexOf("[Delete] people in local database:", listPromptIndex);
+        if (listStart >= 0) {
+          const listText = text.slice(listStart, listPromptIndex);
+          const people = [...listText.matchAll(/^\s*(\d+)\)\s+(.+?)\s*$/gm)];
+          if (people.length) {
+            handledDeleteListPrompt = listPromptIndex;
+            closeDeleteScopeModal();
+            deletePersonOptions.innerHTML = "";
+
+            for (const match of people) {
+              const button = document.createElement("button");
+              button.textContent = `${match[1]}　${match[2]}`;
+              button.addEventListener("click", () => choosePersonToDelete(match[1]));
+              deletePersonOptions.appendChild(button);
+            }
+
+            const cancelButton = document.createElement("button");
+            cancelButton.className = "secondary";
+            cancelButton.textContent = "0　取消";
+            cancelButton.addEventListener("click", () => choosePersonToDelete("0"));
+            deletePersonOptions.appendChild(cancelButton);
+            deletePersonModal.classList.add("open");
+          }
+        }
+      }
+
+      // 兼容以下不同提示：
+      // remove name from local? (y/n):
+      // remove name from cloud? (y/n):
+      // remove name from local + cloud and 8 saved image(s)? (y/n):
+      const confirmPattern = /^\[Delete\]\s+remove\s+(.+?)\s+from\b[^\r\n]*\(\s*y\s*\/\s*n\s*\)\s*:\s*$/gim;
+      const confirmations = [...text.matchAll(confirmPattern)];
+      const latestConfirmation = confirmations.at(-1);
+      const deleteConfirmIsCurrent = latestConfirmation
+        && latestConfirmation.index + latestConfirmation[0].trimEnd().length === terminalEnd;
+      if (deleteConfirmIsCurrent && latestConfirmation.index !== handledDeleteConfirmPrompt) {
+        handledDeleteConfirmPrompt = latestConfirmation.index;
+        closeDeleteScopeModal();
+        closeDeletePersonModal();
+        confirmDeleteMessage.textContent = `确定从本地和云端删除“${latestConfirmation[1]}”吗？`;
+        confirmDeleteModal.classList.add("open");
+      }
+    }
+
+    function startOutputPolling(id) {
+      if (outputTimers[id]) return;
+
+      const poll = async () => {
+        try {
+          const offset = outputOffsets[id] || 0;
+          const data = await requestJson(`/process-output?id=${encodeURIComponent(id)}&offset=${offset}`);
+          if (data.text) {
+            const processOutput = processOutputs[id];
+            if (processOutput) {
+              processOutput.style.display = "block";
+              if (offset === 0) processOutput.textContent = "";
+              processOutput.textContent += data.text;
+              processOutput.scrollTop = processOutput.scrollHeight;
+              if (id === "run_rpi_turbo") detectTurboPrompts(processOutput.textContent);
+            }
+          }
+          outputOffsets[id] = data.next_offset;
+          if (!data.running) {
+            clearInterval(outputTimers[id]);
+            delete outputTimers[id];
+          }
+        } catch (error) {
+          clearInterval(outputTimers[id]);
+          delete outputTimers[id];
+        }
+      };
+
+      poll();
+      outputTimers[id] = setInterval(poll, 1000);
+    }
+
+    async function loadStatus() {
+      output.textContent = "正在读取运行状态...";
+      try {
+        const data = await requestJson("/status");
+        renderButtons(data.buttons || []);
+        show(data);
+      } catch (error) {
+        show({ ok: false, message: "读取状态失败", error });
+      }
+    }
+
+    healthButton.addEventListener("click", testConnection);
+    loadButtonsButton.addEventListener("click", loadButtons);
+    statusButton.addEventListener("click", loadStatus);
+    closeFallMenuButton.addEventListener("click", closeFallMenu);
+    closeTurboMenuButton.addEventListener("click", closeTurboMenu);
+    cancelPersonNameButton.addEventListener("click", closePersonNameModal);
+    submitPersonNameButton.addEventListener("click", submitPersonName);
+    personNameInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") submitPersonName();
+    });
+    fallMenuModal.addEventListener("click", (event) => {
+      if (event.target === fallMenuModal) closeFallMenu();
+    });
+    fallMenuModal.querySelectorAll("[data-choice]").forEach((button) => {
+      button.addEventListener("click", () => sendFallMenuChoice(button.dataset.choice));
+    });
+    turboMenuModal.addEventListener("click", (event) => {
+      if (event.target === turboMenuModal) closeTurboMenu();
+    });
+    turboMenuModal.querySelectorAll("[data-turbo-choice]").forEach((button) => {
+      button.addEventListener("click", () => sendTurboMenuChoice(button.dataset.turboChoice));
+    });
+    personNameModal.addEventListener("click", (event) => {
+      if (event.target === personNameModal) closePersonNameModal();
+    });
+    cancelDeletePersonButton.addEventListener("click", closeDeletePersonModal);
+    deleteScopeModal.querySelectorAll("[data-delete-scope]").forEach((button) => {
+      button.addEventListener("click", () => chooseDeleteScope(button.dataset.deleteScope));
+    });
+    confirmDeleteYesButton.addEventListener("click", () => answerDeleteConfirmation("y"));
+    confirmDeleteNoButton.addEventListener("click", () => answerDeleteConfirmation("n"));
+    confirmReEnrollYesButton.addEventListener("click", () => answerReEnrollConfirmation("y"));
+    confirmReEnrollNoButton.addEventListener("click", () => answerReEnrollConfirmation("n"));
+    deletePersonModal.addEventListener("click", (event) => {
+      if (event.target === deletePersonModal) closeDeletePersonModal();
+    });
+    confirmDeleteModal.addEventListener("click", (event) => {
+      if (event.target === confirmDeleteModal) closeConfirmDeleteModal();
+    });
+    confirmReEnrollModal.addEventListener("click", (event) => {
+      if (event.target === confirmReEnrollModal) closeConfirmReEnrollModal();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeFallMenu();
+        closeTurboMenu();
+        closePersonNameModal();
+        closeDeleteScopeModal();
+        closeDeletePersonModal();
+        closeConfirmDeleteModal();
+        closeConfirmReEnrollModal();
+      }
+    });
+
+    loadButtons();
+  </script>
+</body>
+</html>

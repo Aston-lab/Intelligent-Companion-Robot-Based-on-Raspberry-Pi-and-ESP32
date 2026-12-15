@@ -1,0 +1,99 @@
+# Pipeline selection:
+#   bbox : current bounding-box baseline
+#   pose : pose-based pipeline (local or remote backend)
+pipeline_mode: "pose"
+bbox_backend: "yolo11"
+pose_backend: "mediapipe"
+
+# Camera preview defaults for the first milestone.
+camera_source: "0"
+frame_width: 640
+frame_height: 480
+frame_fps: 30
+window_name: "Fall Detection Preview"
+frame_timeout_ms: 1000
+
+# Pose pipeline settings.
+pose_model_path: "./models/movenet_lightning_fp16_nchw.onnx"
+pose_input_width: 192
+pose_input_height: 192
+pose_keypoint_score_threshold: 0.20
+pose_show_detector_box: false
+pose_show_detector_aux_points: false
+pose_show_landmark_bbox: true
+pose_fall_landmark_score_threshold: 0.25
+pose_fall_min_visible_keypoints: 10
+pose_fall_upright_trunk_angle_deg_max: 25.0
+pose_fall_baseline_update_alpha: 0.08
+pose_fall_suspect_trunk_angle_deg_min: 55.0
+pose_fall_suspect_span_ratio_max: 0.62
+pose_fall_suspect_hip_drop_speed_min: 0.35
+pose_fall_knee_angle_crouch_max: 115.0
+pose_fall_confirm_hold_ms: 500
+pose_fall_recover_trunk_angle_deg_max: 30.0
+pose_fall_recover_span_ratio_min: 0.78
+pose_fall_recover_hold_ms: 800
+mp_persondet_model_path: "./models/person_detection_mediapipe_2023mar.onnx"
+mp_pose_model_path: "./models/pose_estimation_mediapipe_2023mar.onnx"
+mp_persondet_score_threshold: 0.50
+mp_persondet_nms_threshold: 0.30
+mp_persondet_top_k: 1
+remote_pose_server_url: "http://100.87.247.58:8000"
+remote_pose_health_path: "/health"
+remote_pose_analyze_path: "/analyze_pose"
+remote_pose_connect_timeout_ms: 300
+remote_pose_timeout_ms: 1500
+remote_pose_submit_interval_ms: 0
+remote_pose_jpeg_quality: 80
+remote_pose_debug: false
+
+# Fall alert upload settings.
+fall_alert_enabled: true
+fall_alert_base_url: "http://8.163.47.15:9000"
+fall_alert_event_path: "/api/events/fall"
+fall_alert_device_id: "visual-fall-detector"
+fall_alert_device_token: "REPLACE_WITH_FALL_DEVICE_TOKEN"
+fall_alert_message: "Possible fall detected in the scene. Please check immediately."
+fall_alert_clear_message: "Fall alert cleared for the current scene."
+fall_alert_connect_timeout_ms: 1000
+fall_alert_timeout_ms: 3000
+fall_alert_cooldown_ms: 30000
+fall_alert_jpeg_quality: 85
+fall_alert_debug: false
+
+# Stage 2 person detection settings.
+# Recommended formal model path:
+#   ./models/yolo11n.onnx
+# The current rollback keeps the previously verified combination:
+#   yolo11n.onnx + 640x640 detector input
+# If the model file is still missing, the project can temporarily fall back to HOG.
+# Current default is biased slightly toward smoother preview on Raspberry Pi 4B.
+detector_interval: 2
+detector_model_path: "./models/yolo11n_320.onnx"
+detector_input_width: 320
+detector_input_height: 320
+detector_confidence_threshold: 0.1
+detector_nms_threshold: 0.45
+detector_person_class_id: 0
+detector_swap_rb: true
+detector_use_hog_fallback: true
+detector_max_detections: 1
+
+# Single-person tracker settings for smoother target continuity before fall logic.
+tracker_new_track_conf_threshold: 0.25
+tracker_hold_track_conf_threshold: 0.05
+tracker_match_iou_threshold: 0.20
+tracker_max_center_distance_ratio: 0.45
+tracker_confirm_frames: 2
+tracker_max_missing_frames: 3
+tracker_smooth_alpha: 0.5
+
+# Fall detector v1 settings based on tracked box geometry and time continuity.
+fall_upright_aspect_ratio_max: 0.85
+fall_baseline_update_alpha: 0.08
+fall_suspect_aspect_ratio_threshold: 1.10
+fall_suspect_height_ratio_threshold: 0.65
+fall_confirm_hold_ms: 700
+fall_recover_aspect_ratio_threshold: 0.85
+fall_recover_height_ratio_threshold: 0.80
+fall_recover_hold_ms: 900
